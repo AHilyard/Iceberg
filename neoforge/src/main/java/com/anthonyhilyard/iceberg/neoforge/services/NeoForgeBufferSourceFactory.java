@@ -53,10 +53,10 @@ public class NeoForgeBufferSourceFactory implements IBufferSourceFactory
 					public VertexConsumer setNormal(float x, float y, float z) { return vertexConsumer.setNormal(x, y, z); }
 
 					@Override
-					public void push(MemoryStack memoryStack, long pointer, int count, VertexFormat format)
+					public void sodium$push(MemoryStack memoryStack, long pointer, int count, VertexFormat format)
 					{
 						hasRendered = true;
-						((VertexBufferWriter)vertexConsumer).push(memoryStack, pointer, count, format);
+						VertexBufferWriter.copyInto(VertexBufferWriter.of(vertexConsumer), memoryStack, pointer, count, format);
 					}
 				};
 
@@ -106,7 +106,7 @@ public class NeoForgeBufferSourceFactory implements IBufferSourceFactory
 					public VertexConsumer setNormal(float x, float y, float z) { return this; }
 
 					@Override
-					public void push(MemoryStack memoryStack, long pointer, int count, VertexFormat format)
+					public void sodium$push(MemoryStack memoryStack, long pointer, int count, VertexFormat format)
 					{
 						// Loop over each vertex, and add it to the list if it's opaque.
 						// To determine this, we need to check the vertex format to find the vertex position and alpha.
