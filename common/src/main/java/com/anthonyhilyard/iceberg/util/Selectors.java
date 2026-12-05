@@ -301,7 +301,12 @@ public class Selectors
 			}
 
 			// Look for a tag matching the given name and value.
-			Tag itemTag = item.save(provider);
+			// Save with a max count of 99 to prevent crashes, then put the real count back.
+			Tag itemTag = item.copyWithCount(Math.min(item.getCount(), 99)).save(provider);
+			if (itemTag instanceof CompoundTag compoundTag)
+			{
+				compoundTag.putInt("count", item.getCount());
+			}
 
 			boolean result = findMatchingSubtag(itemTag, name, value, valueChecker);
 
