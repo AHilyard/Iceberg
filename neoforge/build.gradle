@@ -33,7 +33,8 @@ repositories {
 
 dependencies {
 	neoForge "net.neoforged:neoforge:$rootProject.neoforgeVersion"
-	modImplementation files("../libs/sodium-neoforge-0.6.0-beta.2+mc1.21.1.jar")
+	// Sodium NeoForge bundles its main logic so we have to extract it.
+	modCompileOnly files(zipTree(file("../libs/sodium-neoforge-0.8.14-beta.3+mc1.21.1.jar")).matching { include 'META-INF/jarjar/net.caffeinemc.sodium-neoforge-*-mod.jar' }.singleFile)
 	implementation "net.bytebuddy:byte-buddy:1.14.18"
 
 	common(project(path: ':common', configuration: 'namedElements')) { transitive false }
