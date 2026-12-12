@@ -33,6 +33,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
@@ -45,6 +46,9 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 	@Shadow @Final private Minecraft minecraft;
 
 	@Unique private static ItemStack icebergTooltipStack = ItemStack.EMPTY;
+	/** The lines and image given with the stack, used instead of its own; null when none were given. */
+	@Unique private static List<? extends FormattedText> icebergTooltipLines = null;
+	@Unique private static Optional<TooltipComponent> icebergTooltipImage = Optional.empty();
 
 	@Unique private int renderTooltipDepth = 0;
 	@Unique private int xChange = 0;
@@ -54,6 +58,15 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 	public void setIcebergTooltipStack(ItemStack stack)
 	{
 		icebergTooltipStack = stack != null ? stack : ItemStack.EMPTY;
+		icebergTooltipLines = null;
+	}
+
+	@Override
+	public void setIcebergTooltipStack(ItemStack stack, List<? extends FormattedText> lines, Optional<TooltipComponent> image)
+	{
+		setIcebergTooltipStack(stack);
+		icebergTooltipLines = lines;
+		icebergTooltipImage = image != null ? image : Optional.empty();
 	}
 
 	@ModifyVariable(method = "tooltip", at = @At("HEAD"), argsOnly = true)
@@ -66,12 +79,14 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 	protected void captureTooltipStack(Font font, ItemStack itemStack, int x, int y, CallbackInfo info)
 	{
 		icebergTooltipStack = itemStack;
+		icebergTooltipLines = null;
 	}
 
 	@Inject(method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;II)V", at = @At("HEAD"))
 	public void clearTooltipStack(Font font, Component component, int x, int y, CallbackInfo info)
 	{
 		icebergTooltipStack = ItemStack.EMPTY;
+		icebergTooltipLines = null;
 	}
 
 	@Inject(method = "setTooltipForNextFrameInternal", at = @At("HEAD"))
@@ -122,8 +137,10 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 			Item.TooltipContext context = Item.TooltipContext.of(minecraft.level);
 			TooltipFlag flag = minecraft.options.advancedItemTooltips ? TooltipFlag.ADVANCED : TooltipFlag.NORMAL;
 
-			List<Component> textComponents = containerStack.getTooltipLines(context, minecraft.player, flag);
-			Optional<TooltipComponent> itemComponent = containerStack.getTooltipImage();
+			// The lines and image given with the stack, if any; else the item's own.
+			boolean givenLines = icebergTooltipLines != null && containerStack == icebergTooltipStack;
+			List<? extends FormattedText> textComponents = givenLines ? icebergTooltipLines : containerStack.getTooltipLines(context, minecraft.player, flag);
+			Optional<TooltipComponent> itemComponent = givenLines ? icebergTooltipImage : containerStack.getTooltipImage();
 
 			List<ClientTooltipComponent> newComponents = Tooltips.gatherTooltipComponents(containerStack, textComponents, itemComponent, x, width, height, null, font, -1);
 
@@ -162,6 +179,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 				if (this.renderTooltipDepth == 0)
 				{
 					icebergTooltipStack = ItemStack.EMPTY;
+					icebergTooltipLines = null;
 				}
 				info.cancel();
 			}
@@ -215,6 +233,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 		if (this.renderTooltipDepth == 0)
 		{
 			icebergTooltipStack = ItemStack.EMPTY;
+			icebergTooltipLines = null;
 			xChange = 0;
 			yChange = 0;
 		}
