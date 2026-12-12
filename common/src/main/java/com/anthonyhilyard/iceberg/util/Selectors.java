@@ -354,11 +354,13 @@ public class Selectors
 		}
 
 		// If this tag represents a string value, first check if that string can be serialized into a real tag.
-		if (tag.getId() == Tag.TAG_STRING)
+		// The raw value, not toString() (which quotes it, so it never parsed); and only a string starting with "{" can
+		// hold a compound, so any other is not parsed just to throw.
+		if (tag instanceof StringTag stringTag && stringTag.value().stripLeading().startsWith("{"))
 		{
 			try
 			{
-				tag = TagParser.parseCompoundFully(tag.toString());
+				tag = TagParser.parseCompoundFully(stringTag.value());
 			}
 			catch (Exception e)
 			{
@@ -397,17 +399,11 @@ public class Selectors
 					}
 					else if (innerTag instanceof StringTag)
 					{
-						try
+						// The check above parses the string, if it holds a tag. (This used to serialize and parse the
+						// whole parent compound for every string in it, and throw the result away.)
+						if (findMatchingSubtag(innerTag, key, value, valueChecker))
 						{
-							tag = TagParser.parseCompoundFully(tag.toString());
-							if (findMatchingSubtag(compoundTag.get(innerKey), key, value, valueChecker))
-							{
-								return true;
-							}
-						}
-						catch (Exception e)
-						{
-							// Nope!  Keep going.
+							return true;
 						}
 					}
 				}
