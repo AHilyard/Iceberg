@@ -169,14 +169,110 @@ public class Selectors
 	}
 
 	/**
+	 * An item checked against many selectors, such as every frame of a tooltip pack: what the selectors read of it
+	 * (its NBT, tooltip text, display name and name color) is worked out once, when first needed, and reused.
+	 * Make one per check of an item; it does not follow later changes to the stack.
+	 */
+	public static class MatchContext
+	{
+		private final ItemStack item;
+		private final HolderLookup.Provider provider;
+		private String identifier;
+		private Tag tag;
+		private String tooltipText;
+		private String displayName;
+		private TextColor nameColor;
+		private boolean nameColorKnown;
+
+		public MatchContext(ItemStack item, HolderLookup.Provider provider)
+		{
+			this.item = item;
+			this.provider = provider;
+		}
+
+		public ItemStack item()
+		{
+			return item;
+		}
+
+		private String identifier()
+		{
+			if (identifier == null)
+			{
+				identifier = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+			}
+			return identifier;
+		}
+
+		private Tag tag()
+		{
+			if (tag == null)
+			{
+				tag = ItemStack.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), item).getOrThrow();
+			}
+			return tag;
+		}
+
+		private String tooltipText()
+		{
+			if (tooltipText == null)
+			{
+				Minecraft mc = Minecraft.getInstance();
+				List<Component> lines = item.getTooltipLines(TooltipContext.EMPTY, mc.player, TooltipFlag.Default.ADVANCED);
+				StringBuilder text = new StringBuilder();
+
+				// Skip title line.
+				for (int n = 1; n < lines.size(); n++)
+				{
+					text.append(lines.get(n).getString()).append('\n');
+				}
+				tooltipText = text.toString();
+			}
+			return tooltipText;
+		}
+
+		private String displayName()
+		{
+			if (displayName == null)
+			{
+				displayName = item.getDisplayName().getString();
+			}
+			return displayName;
+		}
+
+		private TextColor nameColor()
+		{
+			if (!nameColorKnown)
+			{
+				nameColor = ItemColor.getColorForItem(item, TextColor.fromRgb(0xFFFFFF));
+				nameColorKnown = true;
+			}
+			return nameColor;
+		}
+	}
+
+	/**
 	 * Returns true if the given item is matched by the given selector.
 	 * @param item An ItemStack instance of an item to check.
 	 * @param selector A selector string to check against.
 	 * @return True if the item matches, false otherwise.
 	 */
-	@SuppressWarnings("removal")
 	public static boolean itemMatches(ItemStack item, String selector, HolderLookup.Provider provider)
 	{
+		return itemMatches(new MatchContext(item, provider), selector);
+	}
+
+	/**
+	 * Returns true if the context's item is matched by the given selector. Checking one item against many selectors
+	 * through one context works out what they read of the item only once.
+	 * @param context The item to check, as a {@link MatchContext}.
+	 * @param selector A selector string to check against.
+	 * @return True if the item matches, false otherwise.
+	 */
+	@SuppressWarnings("removal")
+	public static boolean itemMatches(MatchContext context, String selector)
+	{
+		ItemStack item = context.item();
 		if (item.isEmpty())
 		{
 			return false;
@@ -187,7 +283,7 @@ public class Selectors
 		{
 			for (String subSelector : selector.split("\\+"))
 			{
-				if (!itemMatches(item, subSelector, provider))
+				if (!itemMatches(context, subSelector))
 				{
 					return false;
 				}
@@ -198,7 +294,7 @@ public class Selectors
 		// If this is a negation, remove the ~ and check the rest.
 		if (selector.startsWith("~"))
 		{
-			return !itemMatches(item, selector.substring(1), provider);
+			return !itemMatches(context, selector.substring(1));
 		}
 		
 		// Wildcard
@@ -208,7 +304,7 @@ public class Selectors
 		}
 
 		// Item ID
-		String itemIdentifier = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+		String itemIdentifier = context.identifier();
 		if (selector.equals(itemIdentifier) || selector.equals(itemIdentifier.replace("minecraft:", "")))
 		{
 			return true;
@@ -225,7 +321,7 @@ public class Selectors
 		else if (selector.startsWith("#"))
 		{
 			TextColor entryColor = TextColor.parseColor(selector).result().orElse(null);
-			if (entryColor != null && entryColor.equals(ItemColor.getColorForItem(item, TextColor.fromRgb(0xFFFFFF))))
+			if (entryColor != null && entryColor.equals(context.nameColor()))
 			{
 				return true;
 			}
@@ -250,7 +346,7 @@ public class Selectors
 		// Item display name
 		else if (selector.startsWith("%"))
 		{
-			if (item.getDisplayName().getString().contains(selector.substring(1)))
+			if (context.displayName().contains(selector.substring(1)))
 			{
 				return true;
 			}
@@ -258,16 +354,7 @@ public class Selectors
 		// Tooltip text
 		else if (selector.startsWith("^"))
 		{
-			Minecraft mc = Minecraft.getInstance();
-			List<Component> lines = item.getTooltipLines(TooltipContext.EMPTY, mc.player, TooltipFlag.Default.ADVANCED);
-			String tooltipText = "";
-
-			// Skip title line.
-			for (int n = 1; n < lines.size(); n++)
-			{
-				tooltipText += lines.get(n).getString() + '\n';
-			}
-			if (tooltipText.contains(selector.substring(1)))
+			if (context.tooltipText().contains(selector.substring(1)))
 			{
 				return true;
 			}
@@ -297,7 +384,7 @@ public class Selectors
 			}
 
 			// Look for a tag matching the given name and value.
-			Tag itemTag = ItemStack.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), item).getOrThrow();
+			Tag itemTag = context.tag();
 
 			boolean result = findMatchingSubtag(itemTag, name, value, valueChecker);
 
