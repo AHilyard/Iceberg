@@ -6,12 +6,10 @@ import com.anthonyhilyard.iceberg.Iceberg;
 import com.anthonyhilyard.iceberg.client.IcebergClient;
 import com.anthonyhilyard.iceberg.config.IIcebergConfigSpec;
 import com.anthonyhilyard.iceberg.config.IcebergConfig;
-import com.anthonyhilyard.iceberg.forge.common.IcebergForgeCommon;
 import com.anthonyhilyard.iceberg.forge.config.ForgeIcebergConfigSpec;
 import com.electronwill.nightconfig.core.Config;
 
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -25,9 +23,6 @@ public final class IcebergForge
 	public IcebergForge(FMLJavaModLoadingContext context)
 	{
 		IcebergForge.context = context;
-
-		// Common environment-agnostic setup.
-		MinecraftForge.EVENT_BUS.register(IcebergForgeCommon.class);
 
 		if (FMLEnvironment.dist == Dist.CLIENT)
 		{

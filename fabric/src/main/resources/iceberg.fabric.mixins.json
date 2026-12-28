@@ -3,12 +3,8 @@
 	"package": "com.anthonyhilyard.iceberg.fabric.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"ClientLevelMixin",
 		"MinecraftMixin",
 		"GuiGraphicsMixin"
-	],
-	"mixins": [
-		"MinecraftServerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

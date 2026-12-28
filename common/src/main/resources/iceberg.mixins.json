@@ -7,7 +7,6 @@
 		"ItemMixin"
 	],
 	"client": [
-		"AbstractContainerScreenAccessor",
 		"ClientBundleTooltipMixin",
 		"ScreenMixin",
 		"ClientPacketListenerMixin",

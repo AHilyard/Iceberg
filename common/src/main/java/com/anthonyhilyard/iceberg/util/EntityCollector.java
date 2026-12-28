@@ -22,11 +22,9 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ExplosionParticleInfo;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.AbortableIterationConsumer;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
@@ -36,6 +34,7 @@ import net.minecraft.world.clock.ClockManager;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -43,7 +42,7 @@ import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.level.ExplosionDamageCalculator;
@@ -64,7 +63,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.storage.LevelData;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.WritableLevelData;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -73,6 +71,7 @@ import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.ticks.LevelTickAccess;
 import org.jspecify.annotations.Nullable;
 
+@SuppressWarnings("NullableProblems")
 public class EntityCollector extends Level
 {
 	private final Level wrappedLevel;
@@ -82,8 +81,19 @@ public class EntityCollector extends Level
 	private static final Map<Level, EntityCollector> wrappedLevelsMap = Maps.newHashMap();
 	private static final Map<ItemClassPair, Boolean> itemCreatesEntityResultCache = Maps.newHashMap();
 
-	private static Map<Pair<Item, DataComponentMap>, List<Entity>> entityCache = Maps.newHashMap();
-	private static boolean listenerRegistered = false;
+	private static final Map<Pair<Item, DataComponentMap>, List<Entity>> entityCache = Maps.newHashMap();
+
+	static
+	{
+		LevelEvents.UNLOAD.register(level -> {
+			if (level instanceof Level unloaded && unloaded.isClientSide())
+			{
+				wrappedLevelsMap.remove(unloaded);
+				entityCache.clear();
+				itemCreatesEntityResultCache.clear();
+			}
+		});
+	}
 
 	private record ItemClassPair(Item item, DataComponentMap components, Class<?> targetClass) {}
 
@@ -96,42 +106,36 @@ public class EntityCollector extends Level
 			@Override public Difficulty getDifficulty() { return Difficulty.EASY; }
 			@Override public boolean isDifficultyLocked() { return false; }
 			@Override public void setSpawn(RespawnData respawnData) {}
-		}, wrapped.dimension(), wrapped.registryAccess(), wrapped.dimensionTypeRegistration(), false, wrapped.isDebug(), 0, 0);
+		}, wrapped.dimension(), wrapped.registryAccess(), wrapped.dimensionTypeRegistration(), false, 0);
 		wrappedLevel = wrapped;
-
-		if (!listenerRegistered)
-		{
-			LevelEvents.UNLOAD.register(level -> wrappedLevelsMap.clear());
-			listenerRegistered = true;
-		}
 	}
 
 	public static EntityCollector of(Level wrappedLevel)
 	{
-		if (!wrappedLevelsMap.containsKey(wrappedLevel))
-		{
-			wrappedLevelsMap.put(wrappedLevel, new EntityCollector(wrappedLevel));
-		}
-
-		return wrappedLevelsMap.get(wrappedLevel);
+		return wrappedLevelsMap.computeIfAbsent(wrappedLevel, EntityCollector::new);
 	}
 
 	public static List<Entity> collectEntitiesFromItem(ItemStack itemStack, HolderLookup.Provider provider)
 	{
-		Pair<Item, DataComponentMap> key = Pair.of(itemStack.getItem(), ItemUtil.getItemComponents(itemStack));
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || minecraft.player == null)
+		{
+			return List.of();
+		}
+
+		DataComponentMap itemComponents = ItemUtil.getItemComponents(itemStack);
+		Pair<Item, DataComponentMap> key = Pair.of(itemStack.getItem(), itemComponents);
 
 		if (!entityCache.containsKey(key))
 		{
-			Minecraft minecraft = Minecraft.getInstance();
 			List<Entity> entities = Lists.newArrayList();
 			Item item = itemStack.getItem();
-			ItemStack dummyStack = new ItemStack(item, itemStack.getCount());
-			DataComponentMap itemComponents = ItemUtil.getItemComponents(itemStack);
-			dummyStack.applyComponents(itemComponents);
+			ItemStack dummyStack = itemStack.copy();
+			EntityCollector levelWrapper = null;
 
 			try
 			{
-				EntityCollector levelWrapper = EntityCollector.of(minecraft.player.level());
+				levelWrapper = EntityCollector.of(minecraft.player.level());
 
 				Player dummyPlayer = new Player(levelWrapper, new GameProfile(UUID.randomUUID(), "_dummy")) {
 					@Override public @Nullable GameType gameMode() { return GameType.DEFAULT_MODE; }
@@ -141,9 +145,17 @@ public class EntityCollector extends Level
 
 				dummyPlayer.setItemInHand(InteractionHand.MAIN_HAND, dummyStack);
 
-				if (item instanceof SpawnEggItem spawnEggItem)
+				if (item instanceof SpawnEggItem)
 				{
-					entities.add(spawnEggItem.getType(dummyStack).create(levelWrapper, EntitySpawnReason.COMMAND));
+					EntityType<?> entityType = TypedEntityData.getType(dummyStack);
+					if (entityType != null)
+					{
+						Entity entity = entityType.create(levelWrapper, EntitySpawnReason.COMMAND);
+						if (entity != null)
+						{
+							entities.add(entity);
+						}
+					}
 				}
 				else
 				{
@@ -156,8 +168,7 @@ public class EntityCollector extends Level
 				if (entities.isEmpty())
 				{
 					levelWrapper.setBlockState(Blocks.RAIL.defaultBlockState());
-					dummyStack.useOn(new UseOnContext(levelWrapper, dummyPlayer, InteractionHand.MAIN_HAND, dummyStack, new BlockHitResult(Vec3.ZERO, Direction.DOWN, BlockPos.ZERO, false)));
-					levelWrapper.setBlockState(Blocks.AIR.defaultBlockState());
+					dummyStack.useOn(new UseOnContext(dummyPlayer, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.ZERO, Direction.DOWN, BlockPos.ZERO, false)));
 
 					entities.addAll(levelWrapper.getCollectedEntities());
 				}
@@ -166,21 +177,15 @@ public class EntityCollector extends Level
 				if (entities.isEmpty())
 				{
 					levelWrapper.setBlockState(Blocks.STONE.defaultBlockState());
-					dummyStack.useOn(new UseOnContext(levelWrapper, dummyPlayer, InteractionHand.MAIN_HAND, dummyStack, new BlockHitResult(Vec3.ZERO, Direction.NORTH, BlockPos.ZERO, false)));
-					levelWrapper.setBlockState(Blocks.AIR.defaultBlockState());
+					dummyStack.useOn(new UseOnContext(dummyPlayer, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.ZERO, Direction.NORTH, BlockPos.ZERO, false)));
 
 					entities.addAll(levelWrapper.getCollectedEntities());
 
-					CustomData customData = (CustomData)itemComponents.getOrDefault(DataComponents.ENTITY_DATA, CustomData.EMPTY);
-					if (!customData.isEmpty())
+					TypedEntityData<EntityType<?>> entityData = itemComponents.get(DataComponents.ENTITY_DATA);
+					if (entityData != null)
 					{
-						// Entities collected here should be updated in case the item used a specific variant.
-						CompoundTag tag = customData.copyTag();
-						HolderLookup.Provider registries = levelWrapper.registryAccess();
-						for (Entity entity : entities)
-						{
-							entity.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
-						}
+						// Apply the item's entity data, including any specific variant.
+						entities.forEach(entityData::loadInto);
 					}
 					else
 					{
@@ -196,6 +201,14 @@ public class EntityCollector extends Level
 				// Log any errors.
 				Iceberg.LOGGER.info("Unable to collect entities from \"" + itemStack.getItem().getName(itemStack).getString() + "\": " + e.getMessage());
 			}
+			finally
+			{
+				if (levelWrapper != null)
+				{
+					levelWrapper.setBlockState(Blocks.AIR.defaultBlockState());
+					levelWrapper.collectedEntities.clear();
+				}
+			}
 
 			entityCache.put(key, entities);
 		}
@@ -205,6 +218,12 @@ public class EntityCollector extends Level
 
 	public static <T extends Entity> boolean itemCreatesEntity(ItemStack itemStack, Class<T> targetClass, HolderLookup.Provider provider)
 	{
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || minecraft.player == null)
+		{
+			return false;
+		}
+
 		ItemClassPair key = new ItemClassPair(itemStack.getItem(), ItemUtil.getItemComponents(itemStack), targetClass);
 		boolean result = false;
 		if (!itemCreatesEntityResultCache.containsKey(key))
@@ -284,9 +303,6 @@ public class EntityCollector extends Level
 	public List<? extends Player> players() { return wrappedLevel.players(); }
 
 	@Override
-	public Holder<Biome> getUncachedNoiseBiome(int p_204159_, int p_204160_, int p_204161_) { return wrappedLevel.getUncachedNoiseBiome(p_204159_, p_204160_, p_204161_); }
-
-	@Override
 	public FeatureFlagSet enabledFeatures() { return wrappedLevel.enabledFeatures(); }
 
 	@Override
@@ -297,9 +313,6 @@ public class EntityCollector extends Level
 
 	@Override
 	public void playSeededSound(@Nullable Entity entity, Entity entity2, Holder<SoundEvent> holder, SoundSource soundSource, float f, float g, long l) { /* No sounds. */ }
-
-	@Override
-	public String gatherChunkSourceStats() { return wrappedLevel.gatherChunkSourceStats(); }
 
 	@Override
 	public Entity getEntity(int p_46492_) { return null; }
@@ -344,6 +357,11 @@ public class EntityCollector extends Level
 
 	@Override
 	public ClockManager clockManager() { return wrappedLevel.clockManager(); }
+
+	@Override
+	public Holder<Biome> getUncachedBiome(int x, int y, int z) {
+		return wrappedLevel.getUncachedBiome(x, y, z);
+	}
 
 	@Override
 	public int getSeaLevel() { return wrappedLevel.getSeaLevel(); }

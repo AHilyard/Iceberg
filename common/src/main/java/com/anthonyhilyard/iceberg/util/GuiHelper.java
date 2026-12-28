@@ -2,7 +2,7 @@ package com.anthonyhilyard.iceberg.util;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
@@ -51,11 +51,11 @@ public class GuiHelper
 
 	public static void blit(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height, float texX, float texY, int texWidth, int texHeight, int fullWidth, int fullHeight)
 	{
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, texX, texY, width, height, fullWidth, fullHeight);
+		graphics.blit(GuiPipeline.TEXTURED, texture, x, y, texX, texY, width, height, texWidth, texHeight, fullWidth, fullHeight);
 	}
 
 	public static void blit(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height, float texX, float texY, int texWidth, int texHeight, int fullWidth, int fullHeight, int color)
 	{
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, texX, texY, width, height, fullWidth, fullHeight, color);
+		graphics.blit(GuiPipeline.TEXTURED, texture, x, y, texX, texY, width, height, texWidth, texHeight, fullWidth, fullHeight, color);
 	}
 }
