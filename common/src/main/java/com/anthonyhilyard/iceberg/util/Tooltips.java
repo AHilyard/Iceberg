@@ -321,7 +321,7 @@ public class Tooltips
 				.map((Function<FormattedText, Either<FormattedText, TooltipComponent>>) Either::left)
 				.collect(Collectors.toCollection(ArrayList::new));
 
-		itemComponent.ifPresent(c -> elements.add(1, Either.right(c)));
+		itemComponent.ifPresent(c -> elements.add(Math.min(1, elements.size()), Either.right(c)));
 
 		GatherResult eventResult = RenderTooltipEvents.GATHER.invoker().onGather(stack, screenWidth, screenHeight, elements, maxWidth, index);
 		if (eventResult.result() != InteractionResult.PASS)

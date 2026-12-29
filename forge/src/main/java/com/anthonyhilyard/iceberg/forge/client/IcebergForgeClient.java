@@ -39,7 +39,7 @@ public class IcebergForgeClient
 			RenderTooltipEvents.GATHER.invoker().onGather(event.getItemStack(), width, height, event.getTooltipElements(), event.getMaxWidth(), -1);
 		}
 	}
-	@Mod.EventBusSubscriber(modid = Iceberg.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+	@Mod.EventBusSubscriber(modid = Iceberg.MODID, value = Dist.CLIENT)
 	public static class ModEvents
 	{
 		@SubscribeEvent(priority = Priority.HIGH)
