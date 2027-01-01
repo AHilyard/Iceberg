@@ -15,14 +15,14 @@ description="A library containing events, helpers, and utilities to make modding
 [[dependencies.iceberg]]
 	modId="forge"
 	mandatory=true
-	versionRange="[66,)"
+	versionRange="[67,)"
 	ordering="NONE"
 	side="BOTH"
 
 [[dependencies.iceberg]]
 	modId="minecraft"
 	mandatory=true
-	versionRange="[26.3,)"
+	versionRange="[26.4,)"
 	ordering="NONE"
 	side="BOTH"
 

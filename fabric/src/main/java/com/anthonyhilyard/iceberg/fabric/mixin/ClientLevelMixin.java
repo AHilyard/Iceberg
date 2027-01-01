@@ -19,7 +19,7 @@ public class ClientLevelMixin
 {
 	@Inject(method = "<init>",
 			at = @At("TAIL"))
-	private void levelLoadOnInit(ClientPacketListener connection, ClientLevelData levelData, ResourceKey dimension, Holder dimensionType, int serverChunkRadius, int serverSimulationDistance, LevelExtractor levelExtractor, boolean isDebug, long biomeZoomSeed, int seaLevel, CallbackInfo ci)
+	private void levelLoadOnInit(ClientPacketListener connection, ClientLevelData levelData, ResourceKey dimension, Holder dimensionType, int serverChunkRadius, int serverSimulationDistance, LevelExtractor levelExtractor, int seaLevel, CallbackInfo ci)
 	{
 		LevelEvents.LOAD.invoker().onLoad((ClientLevel)(Object)this);
 	}

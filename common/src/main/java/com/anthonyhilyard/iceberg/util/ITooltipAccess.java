@@ -5,5 +5,4 @@ import net.minecraft.world.item.ItemStack;
 public interface ITooltipAccess
 {
 	void setIcebergTooltipStack(ItemStack stack);
-	ItemStack getIcebergTooltipStack();
 }

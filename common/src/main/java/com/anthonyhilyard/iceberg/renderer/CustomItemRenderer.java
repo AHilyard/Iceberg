@@ -17,6 +17,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
@@ -223,6 +224,7 @@ public class CustomItemRenderer
 			FeatureRenderDispatcher.PreparedFrame frame = minecraft.gameRenderer.featureRenderDispatcher().prepareFrame(this.submitNodeStorage);
 			RenderPass clearPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 				() -> "Item",
+				RenderPassLayouts.COLOR_DEPTH,
 				renderTarget.getColorTextureView(), Optional.of(new Vector4f(0, 0, 0, 0)),
 				renderTarget.getDepthTextureView(), OptionalDouble.of(0.0))
 		) {
@@ -242,7 +244,7 @@ public class CustomItemRenderer
 		GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 
 		((IGuiRenderStateAccess) graphics).getGuiRenderState().addGuiElement(new BlitRenderState(
-			RenderPipelines.GUI_TEXTURED,
+			GuiPipeline.TEXTURED,
 			TextureSetup.singleTexture(renderTarget.getColorTextureView(), sampler),
 			new Matrix3x2f(graphics.pose()),
 			x, y, x + 16, y + 16,

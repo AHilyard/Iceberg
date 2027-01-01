@@ -7,7 +7,6 @@ import java.util.Optional;
 import com.anthonyhilyard.iceberg.events.client.RenderTooltipEvents;
 import com.anthonyhilyard.iceberg.events.client.RenderTooltipEvents.PreExtResult;
 import com.anthonyhilyard.iceberg.events.client.RenderTooltipEvents.ColorExtResult;
-import com.anthonyhilyard.iceberg.mixin.AbstractContainerScreenAccessor;
 import com.anthonyhilyard.iceberg.util.INestedTooltipAccess;
 import com.anthonyhilyard.iceberg.util.ITooltipAccess;
 import com.anthonyhilyard.iceberg.util.Tooltips;
@@ -28,8 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.network.chat.Component;
@@ -68,24 +65,20 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 		icebergTooltipStack = itemStack;
 	}
 
+	@Inject(method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;II)V", at = @At("HEAD"))
+	protected void captureTooltipStack(Font font, ItemStack itemStack, ClientTooltipPositioner positioner, int x, int y, CallbackInfo info)
+	{
+		icebergTooltipStack = itemStack;
+	}
+
 	@Inject(method = "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;II)V", at = @At("HEAD"))
 	public void clearTooltipStack(Font font, Component component, int x, int y, CallbackInfo info)
 	{
 		icebergTooltipStack = ItemStack.EMPTY;
 	}
 
-	@Inject(method = "setTooltipForNextFrameInternal", at = @At("HEAD"))
-	public void modifyGatheredComponents(Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, Identifier resource, boolean bl, CallbackInfo info)
-	{
-		Screen currentScreen = minecraft.gui.screen();
-		if (currentScreen instanceof AbstractContainerScreen<?> containerScreen && ((AbstractContainerScreenAccessor)containerScreen).getHoveredSlot() != null)
-		{
-			if (icebergTooltipStack.isEmpty()) icebergTooltipStack = ((AbstractContainerScreenAccessor)containerScreen).getHoveredSlot().getItem();
-		}
-	}
-
 	@Inject(method = "tooltip", at = @At("HEAD"), cancellable = true)
-	private void preRenderTooltip(Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, Identifier resource, boolean extraSpaceAfterFirstLine, CallbackInfo info)
+	private void preRenderTooltip(Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, Identifier resource, int linesBeforeExtraSpace, CallbackInfo info)
 	{
 		this.renderTooltipDepth++;
 		GuiGraphicsExtractor self = (GuiGraphicsExtractor)(Object)this;
@@ -100,11 +93,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 		}
 		else if (this.renderTooltipDepth == 1)
 		{
-			if (minecraft.gui.screen() instanceof AbstractContainerScreen<?> containerScreen && ((AbstractContainerScreenAccessor)containerScreen).getHoveredSlot() != null)
-			{
-				containerStack = ((AbstractContainerScreenAccessor)containerScreen).getHoveredSlot().getItem();
-			}
-			if (containerStack.isEmpty()) containerStack = icebergTooltipStack;
+			containerStack = icebergTooltipStack;
 		}
 
 		int width = minecraft.getWindow().getGuiScaledWidth();
@@ -155,7 +144,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 			}
 
 			// PREEXT EVENT
-			PreExtResult preResult = RenderTooltipEvents.PREEXT.invoker().onPre(containerStack, self, x, y, width, height, font, components, positioner, false, 0, extraSpaceAfterFirstLine);
+			PreExtResult preResult = RenderTooltipEvents.PREEXT.invoker().onPre(containerStack, self, x, y, width, height, font, components, positioner, false, 0, linesBeforeExtraSpace > 0);
 			if (preResult.result() != InteractionResult.PASS)
 			{
 				this.renderTooltipDepth--;
@@ -175,7 +164,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 	}
 
 	@Inject(method = "tooltip", at = @At("TAIL"))
-	private void postRenderTooltip(Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, Identifier resource, boolean extraSpaceAfterFirstLine, CallbackInfo info)
+	private void postRenderTooltip(Font font, List<ClientTooltipComponent> components, int x, int y, ClientTooltipPositioner positioner, Identifier resource, int linesBeforeExtraSpace, CallbackInfo info)
 	{
 		GuiGraphicsExtractor self = (GuiGraphicsExtractor)(Object)this;
 		ItemStack containerStack = ItemStack.EMPTY;
@@ -185,12 +174,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 		{
 			containerStack = nestedTooltipStack;
 		}
-		else if (this.renderTooltipDepth == 1 && minecraft.gui.screen() instanceof AbstractContainerScreen<?> containerScreen && ((AbstractContainerScreenAccessor)containerScreen).getHoveredSlot() != null)
-		{
-			containerStack = ((AbstractContainerScreenAccessor)containerScreen).getHoveredSlot().getItem();
-		}
-
-		if (containerStack.isEmpty() && this.renderTooltipDepth == 1)
+		else if (this.renderTooltipDepth == 1)
 		{
 			containerStack = icebergTooltipStack;
 		}
@@ -208,7 +192,7 @@ public abstract class GuiGraphicsMixin implements ITooltipAccess
 
 			Vector2ic pos = positioner.positionTooltip(self.guiWidth(), self.guiHeight(), x, y, tooltipWidth, tooltipHeight);
 
-			RenderTooltipEvents.POSTEXT.invoker().onPost(containerStack, self, pos.x(), pos.y(), font, tooltipWidth, tooltipHeight, components, false, 0, extraSpaceAfterFirstLine);
+			RenderTooltipEvents.POSTEXT.invoker().onPost(containerStack, self, pos.x(), pos.y(), font, tooltipWidth, tooltipHeight, components, false, 0, linesBeforeExtraSpace > 0);
 		}
 
 		this.renderTooltipDepth--;

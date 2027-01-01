@@ -44,6 +44,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.level.ExplosionDamageCalculator;
@@ -96,7 +97,7 @@ public class EntityCollector extends Level
 			@Override public Difficulty getDifficulty() { return Difficulty.EASY; }
 			@Override public boolean isDifficultyLocked() { return false; }
 			@Override public void setSpawn(RespawnData respawnData) {}
-		}, wrapped.dimension(), wrapped.registryAccess(), wrapped.dimensionTypeRegistration(), false, wrapped.isDebug(), 0, 0);
+		}, wrapped.dimension(), wrapped.registryAccess(), wrapped.dimensionTypeRegistration(), false, 0);
 		wrappedLevel = wrapped;
 
 		if (!listenerRegistered)
@@ -143,7 +144,7 @@ public class EntityCollector extends Level
 
 				if (item instanceof SpawnEggItem spawnEggItem)
 				{
-					entities.add(spawnEggItem.getType(dummyStack).create(levelWrapper, EntitySpawnReason.COMMAND));
+					entities.add(TypedEntityData.getType(dummyStack).create(levelWrapper, EntitySpawnReason.COMMAND));
 				}
 				else
 				{
@@ -284,7 +285,7 @@ public class EntityCollector extends Level
 	public List<? extends Player> players() { return wrappedLevel.players(); }
 
 	@Override
-	public Holder<Biome> getUncachedNoiseBiome(int p_204159_, int p_204160_, int p_204161_) { return wrappedLevel.getUncachedNoiseBiome(p_204159_, p_204160_, p_204161_); }
+	public Holder<Biome> getUncachedBiome(int p_204159_, int p_204160_, int p_204161_) { return wrappedLevel.getUncachedBiome(p_204159_, p_204160_, p_204161_); }
 
 	@Override
 	public FeatureFlagSet enabledFeatures() { return wrappedLevel.enabledFeatures(); }
@@ -297,9 +298,6 @@ public class EntityCollector extends Level
 
 	@Override
 	public void playSeededSound(@Nullable Entity entity, Entity entity2, Holder<SoundEvent> holder, SoundSource soundSource, float f, float g, long l) { /* No sounds. */ }
-
-	@Override
-	public String gatherChunkSourceStats() { return wrappedLevel.gatherChunkSourceStats(); }
 
 	@Override
 	public Entity getEntity(int p_46492_) { return null; }
