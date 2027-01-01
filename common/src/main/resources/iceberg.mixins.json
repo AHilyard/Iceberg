@@ -16,7 +16,8 @@
 		"MinecraftMixin",
 		"TooltipRenderUtilMixin",
 		"GuiGraphicsMixin",
-		"LayerRenderStateMixin"
+		"LayerRenderStateMixin",
+		"SlotWidgetMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
